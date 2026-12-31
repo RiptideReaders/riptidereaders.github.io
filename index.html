@@ -891,7 +891,7 @@
     <div id="recList"></div>
     <p id="suggestClosedNote" style="display:none; color:var(--sand-dim); font-size:0.9rem; margin-top:32px; padding-top:24px; border-top:1px dashed var(--line-strong);">Suggestions are closed for this round — cast your vote above. Suggesting opens back up once voting wraps up.</p>
     <div class="form-panel" id="suggestFormPanel" style="scroll-margin-top:170px;">
-      <h3>Suggest a book</h3>
+      <div style="display:flex; align-items:baseline; justify-content:space-between; gap:12px;"><h3>Suggest a book</h3><button class="outline-btn" id="suggestToTop" type="button" style="padding:5px 12px; font-size:0.82rem;">&uarr; Back to top</button></div>
       <div class="field-row">
         <div class="field">
           <label for="recTitle">Book title</label>
@@ -1061,7 +1061,7 @@
     </div>
   </section>
 
-  <footer>Riptide Readers &middot; keep it, share it, read on.<br><span style="opacity:0.6; font-size:0.78rem;">Version: Dec 31, 2026, 2:38 PM CT</span></footer>
+  <footer>Riptide Readers &middot; keep it, share it, read on.<br><span style="opacity:0.6; font-size:0.78rem;">Version: Dec 31, 2026, 2:40 PM CT</span></footer>
 
 </div>
 </div>
@@ -1695,6 +1695,7 @@
     note.style.display = suggestingClosed ? 'block' : 'none';
   }
 
+  document.getElementById('suggestToTop').addEventListener('click', () => window.scrollTo({ top: 0, behavior: 'smooth' }));
   document.getElementById('jumpSuggest').addEventListener('click', () => {
     const panel = document.getElementById('suggestFormPanel');
     if(panel) panel.scrollIntoView({ behavior: 'smooth', block: 'start' });
