@@ -887,7 +887,7 @@
         <select id="recWho" style="background:var(--panel); border:1px solid var(--line-strong); color:var(--sand); font-family:'Work Sans',sans-serif; font-size:0.9rem; padding:8px 8px; border-radius:4px; width:100%;"><option value="">Everyone</option></select>
       </label>
     </div>
-    <p id="recCount" style="color:var(--sand-dim); font-size:0.88rem; margin:0 0 10px;"></p>
+    <div style="display:flex; align-items:baseline; justify-content:space-between; gap:12px; margin:0 0 10px;"><span id="recCount" style="color:var(--sand-dim); font-size:0.88rem;"></span><button class="link-btn" id="recReset" type="button" style="display:none; font-size:0.88rem; white-space:nowrap;">Back to default view</button></div>
     <div id="recList"></div>
     <p id="suggestClosedNote" style="display:none; color:var(--sand-dim); font-size:0.9rem; margin-top:32px; padding-top:24px; border-top:1px dashed var(--line-strong);">Suggestions are closed for this round — cast your vote above. Suggesting opens back up once voting wraps up.</p>
     <div class="form-panel" id="suggestFormPanel" style="scroll-margin-top:170px;">
@@ -1061,7 +1061,7 @@
     </div>
   </section>
 
-  <footer>Riptide Readers &middot; keep it, share it, read on.<br><span style="opacity:0.6; font-size:0.78rem;">Version: Dec 31, 2026, 2:35 PM CT</span></footer>
+  <footer>Riptide Readers &middot; keep it, share it, read on.<br><span style="opacity:0.6; font-size:0.78rem;">Version: Dec 31, 2026, 2:38 PM CT</span></footer>
 
 </div>
 </div>
@@ -3282,6 +3282,8 @@
     const total = recommendations.length;
     const q = recSearchQ.trim();
     const filtered = q || recWho || recShow !== 'all';
+    const rb = document.getElementById('recReset');
+    if(rb) rb.style.display = (filtered || recSort !== 'votes') ? '' : 'none';
     el.textContent = !total ? '' : (filtered ? `Showing ${shown} of ${total} suggested book${total === 1 ? '' : 's'}` : `${total} suggested book${total === 1 ? '' : 's'}`);
   }
   let recSort = 'votes', recShow = 'all', recWho = '';
@@ -4012,6 +4014,13 @@
     document.getElementById('historyList').addEventListener('click', handleScheduleAreaClick);
     nowReadingEl.addEventListener('click', handleScheduleAreaClick);
 
+    document.getElementById('recReset').addEventListener('click', () => {
+      recSort = 'votes'; recShow = 'all'; recWho = ''; recSearchQ = '';
+      document.getElementById('recSort').value = 'votes';
+      document.getElementById('recShow').value = 'all';
+      document.getElementById('recSearch').value = '';
+      renderRecommendations();
+    });
     document.getElementById('recSort').addEventListener('change', (e) => { recSort = e.target.value; renderRecommendations(); });
     document.getElementById('recShow').addEventListener('change', (e) => { recShow = e.target.value; renderRecommendations(); });
     document.getElementById('recWho').addEventListener('change', (e) => { recWho = e.target.value; renderRecommendations(); });
