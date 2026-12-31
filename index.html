@@ -1062,7 +1062,7 @@
     </div>
   </section>
 
-  <footer>Riptide Readers &middot; keep it, share it, read on.<br><span style="opacity:0.6; font-size:0.78rem;">Version: Dec 31, 2026, 3:37 PM CT</span></footer>
+  <footer>Riptide Readers &middot; keep it, share it, read on.<br><span style="opacity:0.6; font-size:0.78rem;">Version: Dec 31, 2026, 3:40 PM CT</span></footer>
 
 </div>
 </div>
@@ -2575,6 +2575,7 @@
         <div class="byline">${escapeHtml(current.author)}</div>
         ${current.description ? `<p class="desc">${escapeHtml(snippet)}${moreLink}</p>` : ''}
         ${renderReadStatusHtml(current, uid)}
+        ${renderEarlyReview(current, uid)}
       </div>`;
 
     renderRatingBadge();
@@ -3991,7 +3992,7 @@
       }
       if(saveReview && auth.currentUser){
         const id = saveReview.dataset.id;
-        const textarea = document.querySelector(`.review-input[data-id="${id}"]`);
+        const textarea = (saveReview.closest('.thought-item') || document).querySelector(`.review-input[data-id="${id}"]`);
         if(textarea){
           const text = textarea.value.trim();
           const uid = auth.currentUser.uid;
