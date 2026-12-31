@@ -872,6 +872,7 @@
           <option value="fewest">Fewest votes</option>
           <option value="title">Title (A–Z)</option>
           <option value="author">Author (A–Z)</option>
+          <option value="who">Suggested by (A–Z)</option>
         </select>
       </label>
       <label style="font-size:0.78rem; color:var(--sand-dim);">Show
@@ -1060,7 +1061,7 @@
     </div>
   </section>
 
-  <footer>Riptide Readers &middot; keep it, share it, read on.<br><span style="opacity:0.6; font-size:0.78rem;">Version: Dec 31, 2026, 2:34 PM CT</span></footer>
+  <footer>Riptide Readers &middot; keep it, share it, read on.<br><span style="opacity:0.6; font-size:0.78rem;">Version: Dec 31, 2026, 2:35 PM CT</span></footer>
 
 </div>
 </div>
@@ -3319,6 +3320,7 @@
       newest: (x, y) => order.get(y.id) - order.get(x.id),
       oldest: (x, y) => order.get(x.id) - order.get(y.id),
       title: byTitle,
+      who: (x, y) => (x.submittedBy || '').localeCompare(y.submittedBy || '') || byTitle(x, y),
       author: (x, y) => (x.author || '').localeCompare(y.author || '') || byTitle(x, y)
     }[recSort] || (() => 0);
     sorted.sort(cmp);
