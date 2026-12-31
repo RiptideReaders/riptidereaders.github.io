@@ -1061,7 +1061,7 @@
     </div>
   </section>
 
-  <footer>Riptide Readers &middot; keep it, share it, read on.<br><span style="opacity:0.6; font-size:0.78rem;">Version: Dec 31, 2026, 2:39 PM CT</span></footer>
+  <footer>Riptide Readers &middot; keep it, share it, read on.<br><span style="opacity:0.6; font-size:0.78rem;">Version: Dec 31, 2026, 2:41 PM CT</span></footer>
 
 </div>
 </div>
@@ -2370,6 +2370,7 @@
   let activeTab = 'schedule';
   function showTab(id){
     if(!TAB_IDS.includes(id)) id = 'schedule';
+    const switched = id !== activeTab;
     activeTab = id;
     TAB_IDS.forEach(t => {
       const el = document.getElementById(t);
@@ -2391,6 +2392,7 @@
       document.getElementById('pageTitleH1').textContent = TAB_LABELS[id] || '';
       pageTitleSection.style.display = '';
     }
+    if(switched) window.scrollTo(0, 0);
   }
 
   function openGroupText(numbers, body){
