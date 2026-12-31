@@ -863,6 +863,29 @@
       <input id="recSearch" type="search" placeholder="Search suggested books by title or author" autocomplete="off" autocapitalize="none" enterkeyhint="search">
       <div id="recSearchResult" class="rec-search-result" style="display:none;"></div>
     </div>
+    <div id="recControls" style="display:grid; grid-template-columns:1fr 1fr; gap:10px; margin:0 0 12px;">
+      <label style="font-size:0.78rem; color:var(--sand-dim);">Sort by
+        <select id="recSort" style="background:var(--panel); border:1px solid var(--line-strong); color:var(--sand); font-family:'Work Sans',sans-serif; font-size:0.9rem; padding:8px 8px; border-radius:4px; width:100%;">
+          <option value="votes">Most votes</option>
+          <option value="newest">Newest added</option>
+          <option value="oldest">Oldest added</option>
+          <option value="fewest">Fewest votes</option>
+          <option value="title">Title (A–Z)</option>
+          <option value="author">Author (A–Z)</option>
+        </select>
+      </label>
+      <label style="font-size:0.78rem; color:var(--sand-dim);">Show
+        <select id="recShow" style="background:var(--panel); border:1px solid var(--line-strong); color:var(--sand); font-family:'Work Sans',sans-serif; font-size:0.9rem; padding:8px 8px; border-radius:4px; width:100%;">
+          <option value="all">All books</option>
+          <option value="none">No votes yet</option>
+          <option value="mine">Ones I voted for</option>
+          <option value="notmine">Ones I haven't voted on</option>
+        </select>
+      </label>
+      <label style="font-size:0.78rem; color:var(--sand-dim); grid-column:1 / -1;">Suggested by
+        <select id="recWho" style="background:var(--panel); border:1px solid var(--line-strong); color:var(--sand); font-family:'Work Sans',sans-serif; font-size:0.9rem; padding:8px 8px; border-radius:4px; width:100%;"><option value="">Everyone</option></select>
+      </label>
+    </div>
     <p id="recCount" style="color:var(--sand-dim); font-size:0.88rem; margin:0 0 10px;"></p>
     <div id="recList"></div>
     <p id="suggestClosedNote" style="display:none; color:var(--sand-dim); font-size:0.9rem; margin-top:32px; padding-top:24px; border-top:1px dashed var(--line-strong);">Suggestions are closed for this round — cast your vote above. Suggesting opens back up once voting wraps up.</p>
@@ -1037,7 +1060,7 @@
     </div>
   </section>
 
-  <footer>Riptide Readers &middot; keep it, share it, read on.<br><span style="opacity:0.6; font-size:0.78rem;">Version: Dec 31, 2026, 1:34 PM CT</span></footer>
+  <footer>Riptide Readers &middot; keep it, share it, read on.<br><span style="opacity:0.6; font-size:0.78rem;">Version: Dec 31, 2026, 2:34 PM CT</span></footer>
 
 </div>
 </div>
@@ -3257,9 +3280,22 @@
     if(!el) return;
     const total = recommendations.length;
     const q = recSearchQ.trim();
-    el.textContent = !total ? '' : (q ? `Showing ${shown} of ${total} suggested book${total === 1 ? '' : 's'}` : `${total} suggested book${total === 1 ? '' : 's'}`);
+    const filtered = q || recWho || recShow !== 'all';
+    el.textContent = !total ? '' : (filtered ? `Showing ${shown} of ${total} suggested book${total === 1 ? '' : 's'}` : `${total} suggested book${total === 1 ? '' : 's'}`);
+  }
+  let recSort = 'votes', recShow = 'all', recWho = '';
+  function recWhoKey(r){ return r.submittedByUid || ('n:' + (r.submittedBy || 'someone')); }
+  function refreshRecWho(){
+    const el = document.getElementById('recWho');
+    if(!el) return;
+    const seen = new Map();
+    recommendations.forEach(r => { const k = recWhoKey(r); const e = seen.get(k) || { name: r.submittedBy || 'Someone', n: 0 }; e.n++; seen.set(k, e); });
+    const opts = [...seen.entries()].sort((a, b) => a[1].name.localeCompare(b[1].name));
+    if(recWho && !seen.has(recWho)) recWho = '';
+    el.innerHTML = '<option value="">Everyone</option>' + opts.map(([k, e]) => `<option value="${escapeHtml(k)}" ${k === recWho ? 'selected' : ''}>${escapeHtml(e.name)} (${e.n})</option>`).join('');
   }
   function renderRecommendations(){
+    refreshRecWho();
     if(recommendations.length === 0){
       recListEl.innerHTML = `<p class="empty-state">No suggestions yet. Be the first to throw one in.</p>`;
       updateRecSearchResult(0);
@@ -3267,18 +3303,29 @@
       return;
     }
     const uid = auth.currentUser ? auth.currentUser.uid : null;
-    let sorted = [...recommendations].sort((a,b) => (b.votes.length - a.votes.length));
-    if(recSearchQ.trim()){
-      sorted = sorted.filter(r => bookMatchesQuery(r, recSearchQ));
-      updateRecSearchResult(sorted.length);
-      updateRecCount(sorted.length);
-      if(sorted.length === 0){
-        recListEl.innerHTML = '';
-        return;
-      }
-    }else{
-      updateRecSearchResult(0);
-      updateRecCount(sorted.length);
+    const order = new Map(recommendations.map((r, i) => [r.id, i]));
+    let sorted = [...recommendations];
+    const q = recSearchQ.trim();
+    if(q) sorted = sorted.filter(r => bookMatchesQuery(r, q));
+    updateRecSearchResult(q ? sorted.length : 0);
+    if(recWho) sorted = sorted.filter(r => recWhoKey(r) === recWho);
+    if(recShow === 'none') sorted = sorted.filter(r => r.votes.length === 0);
+    else if(recShow === 'mine') sorted = sorted.filter(r => uid && r.votes.includes(uid));
+    else if(recShow === 'notmine') sorted = sorted.filter(r => !(uid && r.votes.includes(uid)));
+    const byTitle = (x, y) => (x.title || '').localeCompare(y.title || '');
+    const cmp = {
+      votes: (x, y) => (y.votes.length - x.votes.length) || (order.get(x.id) - order.get(y.id)),
+      fewest: (x, y) => (x.votes.length - y.votes.length) || (order.get(x.id) - order.get(y.id)),
+      newest: (x, y) => order.get(y.id) - order.get(x.id),
+      oldest: (x, y) => order.get(x.id) - order.get(y.id),
+      title: byTitle,
+      author: (x, y) => (x.author || '').localeCompare(y.author || '') || byTitle(x, y)
+    }[recSort] || (() => 0);
+    sorted.sort(cmp);
+    updateRecCount(sorted.length);
+    if(sorted.length === 0){
+      recListEl.innerHTML = (recWho || recShow !== 'all') ? `<p class="empty-state">No books match these filters.</p>` : '';
+      return;
     }
     recListEl.innerHTML = sorted.map(rec => {
       const voted = uid && rec.votes.includes(uid);
@@ -3963,6 +4010,9 @@
     document.getElementById('historyList').addEventListener('click', handleScheduleAreaClick);
     nowReadingEl.addEventListener('click', handleScheduleAreaClick);
 
+    document.getElementById('recSort').addEventListener('change', (e) => { recSort = e.target.value; renderRecommendations(); });
+    document.getElementById('recShow').addEventListener('change', (e) => { recShow = e.target.value; renderRecommendations(); });
+    document.getElementById('recWho').addEventListener('change', (e) => { recWho = e.target.value; renderRecommendations(); });
     document.getElementById('recSearch').addEventListener('input', (e) => {
       recSearchQ = e.target.value;
       renderRecommendations();
