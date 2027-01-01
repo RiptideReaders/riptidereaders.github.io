@@ -756,6 +756,7 @@
       <a href="#suggest" data-tab="suggest">Suggest &amp; vote</a>
       <a href="#history" data-tab="history">Reviews</a>
       <a href="#members" data-tab="members">Members</a>
+      <a href="#bookhistory" data-tab="bookhistory" id="bookHistNavLink" style="display:none;">Book history</a>
       <a href="#join" data-tab="join" id="joinNavLink" style="display:none;">Join</a>
     </nav>
     <div class="topbar-right">
@@ -1060,6 +1061,25 @@
     </div>
   </section>
 
+  <section id="bookhistory" class="tab-section" style="display:none;">
+    <div class="section-head">
+      <p>A running log of books that were suggested, set aside on the bookshelf, brought back, picked for the schedule, or deleted. Only admins can see this.</p>
+    </div>
+    <label style="font-size:0.78rem; color:var(--sand-dim); display:block; margin:0 0 12px; max-width:320px;">Show
+      <select id="bhFilter" style="background:var(--panel); border:1px solid var(--line-strong); color:var(--sand); font-family:'Work Sans',sans-serif; font-size:0.9rem; padding:8px; border-radius:4px; width:100%;">
+        <option value="schedule">Reading schedule by month</option>
+        <option value="all">Everything (full log)</option>
+        <option value="suggested">Suggested</option>
+        <option value="shelved">Moved to bookshelf</option>
+        <option value="unshelved">Brought back</option>
+        <option value="scheduled">Picked for the schedule</option>
+        <option value="gone">Deleted or removed</option>
+      </select>
+    </label>
+    <p id="bhCount" style="color:var(--sand-dim); font-size:0.88rem; margin:0 0 10px;"></p>
+    <div id="bhList"></div>
+  </section>
+
   <section id="join" class="tab-section" style="display:none;">
     <div class="section-head">
       <p>Share this page's link. Anyone you send it to creates their own account to get in.</p>
@@ -1070,7 +1090,7 @@
     </div>
   </section>
 
-  <footer>Riptide Readers &middot; keep it, share it, read on.<br><span style="opacity:0.6; font-size:0.78rem;">Version: Jan 1, 2027, 4:16 PM CT</span></footer>
+  <footer>Riptide Readers &middot; keep it, share it, read on.<br><span style="opacity:0.6; font-size:0.78rem;">Version: Jan 1, 2027, 4:19 PM CT</span></footer>
 
 </div>
 </div>
@@ -1810,6 +1830,7 @@
       adminLinkWrap.style.display = isAdmin ? 'block' : 'none';
       document.getElementById('emailEveryoneLink').style.display = isAdmin ? 'inline' : 'none';
       document.getElementById('joinNavLink').style.display = isAdmin ? 'inline' : 'none';
+      document.getElementById('bookHistNavLink').style.display = isAdmin ? 'inline' : 'none';
       document.getElementById('remindRatingLink').style.display = isAdmin ? 'inline' : 'none';
       document.getElementById('textEveryoneLink').style.display = isAdmin ? 'inline' : 'none';
       checkOwnerValidity();
@@ -2372,8 +2393,8 @@
     return `https://www.amazon.com/s?k=${q}`;
   }
 
-  const TAB_IDS = ['schedule', 'announcements', 'suggest', 'history', 'members', 'join'];
-  const TAB_LABELS = { announcements: 'Announcements', suggest: 'Suggest & vote', history: 'Reviews', members: 'Members', join: 'Join us' };
+  const TAB_IDS = ['schedule', 'announcements', 'suggest', 'history', 'members', 'bookhistory', 'join'];
+  const TAB_LABELS = { announcements: 'Announcements', suggest: 'Suggest & vote', history: 'Reviews', members: 'Members', bookhistory: 'Book history', join: 'Join us' };
   let activeTab = 'schedule';
   function showTab(id){
     if(!TAB_IDS.includes(id)) id = 'schedule';
@@ -2382,7 +2403,7 @@
     TAB_IDS.forEach(t => {
       const el = document.getElementById(t);
       if(!el) return;
-      if(t === 'join'){
+      if(t === 'join' || t === 'bookhistory'){
         el.style.display = (t === id && isAdmin) ? 'block' : 'none';
       }else{
         el.style.display = (t === id) ? 'block' : 'none';
@@ -2400,6 +2421,7 @@
       pageTitleSection.style.display = '';
     }
     if(switched) window.scrollTo(0, 0);
+    if(id === 'bookhistory' && isAdmin && typeof loadBookHistory === 'function') loadBookHistory();
   }
 
   function openGroupText(numbers, body){
@@ -3385,6 +3407,7 @@
           ${rec.description ? `<p class="desc">${escapeHtml(snippet)}${moreLink}</p>` : ''}
           ${rec.note ? (() => { const sn = shortNote(rec.note); return `<p class="note">${escapeHtml(sn.text)}${sn.truncated ? ` <button class="link-btn book-open" data-kind="rec" data-id="${rec.id}" style="font-size:0.85rem;">Read more</button>` : ''}</p>`; })() : ''}
           <div class="meta">Suggested by ${escapeHtml(rec.submittedBy || 'someone')}${rec.shelved ? `<button class="link-btn unshelve-rec" data-id="${rec.id}">Move back to suggestions</button>` : ''}${isAdmin ? `${rec.shelved ? '' : `<button class="link-btn schedule-rec" data-id="${rec.id}">Schedule this</button>`}<button class="link-btn edit-rec" data-id="${rec.id}">Edit</button>${rec.shelved ? '' : `<button class="link-btn shelve-rec" data-id="${rec.id}">Move to bookshelf</button>`}` : ''}${canRemove ? `<button class="link-btn remove-rec" data-id="${rec.id}">Remove</button>` : ''}</div>
+          ${rec.shelved && shelfExpiry(rec) ? `<div class="meta">Leaves the bookshelf automatically on ${shelfExpiry(rec).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })} unless it's moved back.</div>` : ''}
           ${rec.bringBack && !rec.shelved ? `<p class="note">Brought back by ${escapeHtml(rec.bringBack.by || 'a member')}${rec.bringBack.reason ? ': ' + escapeHtml(rec.bringBack.reason) : ''}</p>` : ''}
           ${voterNames.length ? `<div class="meta">Voted by ${escapeHtml(voterNames.join(', '))}</div>` : ''}
         </div>
@@ -3630,6 +3653,7 @@
       }
       await db.collection('schedule').add(payload);
       if(schSourceRec){
+        logHistory('scheduled', schSourceRec, { votes: (schSourceRec.votes || []).length });
         try{ await db.collection('recommendations').doc(schSourceRec.id).delete(); }catch(e){ /* non-fatal */ }
         schSourceRec = null;
       }
@@ -3683,6 +3707,7 @@
         votesDetail: entry.sourceRec.votesDetail || {},
         createdAt: firebase.firestore.FieldValue.serverTimestamp()
       });
+      logHistory('suggested', { id: '', title: entry.title, author: entry.author, submittedBy: (entry.sourceRec && entry.sourceRec.submittedBy) || '' }, { reason: 'Moved back from the schedule' });
       await db.collection('schedule').doc(id).delete();
       showToast('Moved back to Suggest & vote, votes intact.');
     }catch(e){ showToast("Couldn't move it back — try again."); }
@@ -3848,10 +3873,11 @@
     const name = auth.currentUser ? (auth.currentUser.displayName || 'someone') : 'someone';
     const submitterUid = auth.currentUser ? auth.currentUser.uid : null;
     try{
-      await db.collection('recommendations').add({
+      const newRef = await db.collection('recommendations').add({
         title, author, note, description, submittedBy: name, submittedByUid: submitterUid, votes: [], votesDetail: {}, coverUrl: recCover, amazonUrl, goodreadsUrl,
         createdAt: firebase.firestore.FieldValue.serverTimestamp()
       });
+      logHistory('suggested', { id: newRef.id, title, author, submittedBy: name });
     }catch(e){ showToast("Couldn't save — try again."); return; }
     document.getElementById('recTitle').value = '';
     document.getElementById('recAuthor').value = '';
@@ -3861,12 +3887,130 @@
     recCover = null;
   }
 
+  // ---- Book history: an admin-only running log (collection "history") ----
+  function historyDoc(type, rec, extra){
+    const u = auth.currentUser;
+    return Object.assign({
+      type, title: rec.title || '', author: rec.author || '', recId: rec.id || '',
+      suggestedBy: rec.submittedBy || '',
+      by: u ? (u.displayName || 'a member') : 'someone', byUid: u ? u.uid : null,
+      at: firebase.firestore.FieldValue.serverTimestamp()
+    }, extra || {});
+  }
+  async function logHistory(type, rec, extra){
+    try{ await db.collection('history').add(historyDoc(type, rec, extra)); return true; }
+    catch(e){ return false; }
+  }
+  const SHELF_MONTHS = 6;
+  function shelfExpiry(rec){
+    if(!rec.shelvedAt || !rec.shelvedAt.toDate) return null;
+    const d = rec.shelvedAt.toDate(); d.setMonth(d.getMonth() + SHELF_MONTHS); return d;
+  }
+  let shelfPurging = false;
+  const shelfStamped = new Set();
+  async function purgeShelf(){
+    if(!isAdmin || shelfPurging) return;
+    const now = new Date();
+    for(const r of recommendations.filter(x => x.shelved)){
+      if(!r.shelvedAt){
+        if(!shelfStamped.has(r.id)){ shelfStamped.add(r.id); try{ await db.collection('recommendations').doc(r.id).update({ shelvedAt: firebase.firestore.FieldValue.serverTimestamp() }); }catch(e){} }
+        continue;
+      }
+      const exp = shelfExpiry(r);
+      if(!exp || exp > now) continue;
+      shelfPurging = true;
+      try{
+        // The log entry and the delete go together, so nothing is ever deleted without a record.
+        const batch = db.batch();
+        batch.set(db.collection('history').doc(), historyDoc('deleted', r, { reason: `Removed automatically after ${SHELF_MONTHS} months on the bookshelf`, by: 'Automatic cleanup', byUid: null, votes: (r.votes || []).length }));
+        batch.delete(db.collection('recommendations').doc(r.id));
+        await batch.commit();
+      }catch(e){ /* try again next time */ }
+      shelfPurging = false;
+    }
+  }
+  let bookHistory = [];
+  // One-time: start the log with what already exists (suggestions, shelf, schedule).
+  async function seedHistory(){
+    try{
+      const cfgRef = db.collection('meta').doc('config');
+      const cfg = await cfgRef.get();
+      if(cfg.exists && cfg.data().historySeeded) return false;
+      const now = firebase.firestore.FieldValue.serverTimestamp();
+      const docs = [];
+      const add = (type, rec, at, extra) => docs.push(Object.assign(historyDoc(type, rec, extra), { at: at || now }));
+      recommendations.forEach(r => {
+        add('suggested', r, r.createdAt, { by: r.submittedBy || 'someone', byUid: r.submittedByUid || null, votes: (r.votes || []).length, reason: 'Already on the list when the history started' });
+        if(r.shelved) add('shelved', r, r.shelvedAt, { by: 'an admin', byUid: null, votes: (r.votes || []).length, reason: 'Already on the bookshelf when the history started' });
+      });
+      schedule.forEach(e => {
+        add('scheduled', { id: e.id, title: e.title, author: e.author, submittedBy: (e.sourceRec && e.sourceRec.submittedBy) || '' }, e.createdAt, { by: 'an admin', byUid: null, reason: `Scheduled for ${e.month || ''}` });
+      });
+      for(let i = 0; i < docs.length; i += 400){
+        const batch = db.batch();
+        docs.slice(i, i + 400).forEach(d => batch.set(db.collection('history').doc(), d));
+        await batch.commit();
+      }
+      await cfgRef.set({ historySeeded: true }, { merge: true });
+      return true;
+    }catch(e){ return false; }
+  }
+  const HIST_LABELS = { suggested: 'Suggested', shelved: 'Moved to bookshelf', unshelved: 'Brought back', removed: 'Removed', deleted: 'Deleted automatically', scheduled: 'Picked for the schedule' };
+  async function loadBookHistory(){
+    const el = document.getElementById('bhList');
+    el.innerHTML = '<p class="empty-state">Loading…</p>';
+    try{
+      const snap = await db.collection('history').orderBy('at', 'desc').limit(500).get();
+      bookHistory = snap.docs.map(d => ({ id: d.id, ...d.data() }));
+      if(!bookHistory.length && await seedHistory()){
+        const again = await db.collection('history').orderBy('at', 'desc').limit(500).get();
+        bookHistory = again.docs.map(d => ({ id: d.id, ...d.data() }));
+      }
+      renderBookHistory();
+    }catch(e){
+      el.innerHTML = '<p class="empty-state">Couldn\'t load the history. If this is new, the Firestore rules need the "history" block from the rules file before it can work.</p>';
+    }
+  }
+  function renderBookHistory(){
+    const el = document.getElementById('bhList');
+    const f = document.getElementById('bhFilter').value;
+    if(f === 'schedule'){
+      const entries = [...schedule].sort((a, b) => (parseEntryDate(b.month) || 0) - (parseEntryDate(a.month) || 0));
+      document.getElementById('bhCount').textContent = entries.length ? `${entries.length} book${entries.length === 1 ? '' : 's'} on the reading schedule` : '';
+      el.innerHTML = entries.length ? entries.map(e => `<div class="rec" style="display:block; padding:12px 0; border-bottom:1px solid var(--line);">
+        <div style="font-size:0.78rem; color:var(--accent); font-weight:600; letter-spacing:0.04em; text-transform:uppercase;">${escapeHtml(e.month || 'No month')}${e.current ? ' &middot; Reading now' : ''}</div>
+        <div style="font-weight:600; margin-top:3px;">${escapeHtml(e.title)}${e.author ? ` <span style="font-weight:400; color:var(--sand-dim);">by ${escapeHtml(e.author)}</span>` : ''}</div>
+        ${e.sourceRec && e.sourceRec.submittedBy ? `<div style="color:var(--sand-dim); font-size:0.88rem; margin-top:2px;">Suggested by ${escapeHtml(e.sourceRec.submittedBy)}</div>` : ''}
+      </div>`).join('') : '<p class="empty-state">Nothing on the schedule yet.</p>';
+      return;
+    }
+    const rows = bookHistory.filter(h => f === 'all' || (f === 'gone' ? (h.type === 'deleted' || h.type === 'removed') : h.type === f));
+    document.getElementById('bhCount').textContent = bookHistory.length ? `${rows.length} event${rows.length === 1 ? '' : 's'}` : '';
+    if(!rows.length){ el.innerHTML = '<p class="empty-state">Nothing here yet. Suggestions, bookshelf moves and deletions will be logged from now on.</p>'; return; }
+    el.innerHTML = rows.map(h => {
+      const when = (h.at && h.at.toDate) ? h.at.toDate().toLocaleString('en-US', { month: 'short', day: 'numeric', year: 'numeric', hour: 'numeric', minute: '2-digit' }) : 'Just now';
+      let who = '';
+      if(h.type === 'suggested') who = `Suggested by ${escapeHtml(h.suggestedBy || h.by)}`;
+      else if(h.type === 'shelved') who = `Moved by ${escapeHtml(h.by)}` + (h.suggestedBy ? ` &middot; suggested by ${escapeHtml(h.suggestedBy)}` : '');
+      else if(h.type === 'unshelved') who = `Brought back by ${escapeHtml(h.by)}`;
+      else if(h.type === 'scheduled') who = `Scheduled by ${escapeHtml(h.by)}` + (h.suggestedBy ? ` &middot; suggested by ${escapeHtml(h.suggestedBy)}` : '');
+      else who = `${escapeHtml(h.by)}` + (h.suggestedBy ? ` &middot; suggested by ${escapeHtml(h.suggestedBy)}` : '');
+      return `<div class="rec" style="display:block; padding:12px 0; border-bottom:1px solid var(--line);">
+        <div style="font-size:0.78rem; color:var(--accent); font-weight:600; letter-spacing:0.04em; text-transform:uppercase;">${escapeHtml(HIST_LABELS[h.type] || h.type)} <span style="color:var(--sand-dim); font-weight:400; text-transform:none; letter-spacing:0;">&middot; ${escapeHtml(when)}</span></div>
+        <div style="font-weight:600; margin-top:3px;">${escapeHtml(h.title)}${h.author ? ` <span style="font-weight:400; color:var(--sand-dim);">by ${escapeHtml(h.author)}</span>` : ''}</div>
+        <div style="color:var(--sand-dim); font-size:0.88rem; margin-top:2px;">${who}${typeof h.votes === 'number' ? ` &middot; ${h.votes} vote${h.votes === 1 ? '' : 's'}` : ''}</div>
+        ${h.reason ? `<div style="font-size:0.9rem; margin-top:4px;">${escapeHtml(h.reason)}</div>` : ''}
+      </div>`;
+    }).join('');
+  }
   async function setShelved(id, on, reason){
     try{
       const upd = { shelved: on };
-      if(on) upd.bringBack = firebase.firestore.FieldValue.delete();
-      else upd.bringBack = { by: (auth.currentUser && auth.currentUser.displayName) || 'a member', reason: reason || '' };
+      const rec = recommendations.find(r => r.id === id) || { id };
+      if(on){ upd.bringBack = firebase.firestore.FieldValue.delete(); upd.shelvedAt = firebase.firestore.FieldValue.serverTimestamp(); }
+      else{ upd.bringBack = { by: (auth.currentUser && auth.currentUser.displayName) || 'a member', reason: reason || '' }; upd.shelvedAt = firebase.firestore.FieldValue.delete(); }
       await db.collection('recommendations').doc(id).update(upd);
+      logHistory(on ? 'shelved' : 'unshelved', rec, reason ? { reason } : {});
       showToast(on ? 'Moved to the bookshelf.' : 'Moved back to suggestions.');
     }catch(e){ showToast("Couldn't save — try again."); }
   }
@@ -3891,6 +4035,8 @@
   }
 
   async function removeRecommendation(id){
+    const gone = recommendations.find(r => r.id === id);
+    if(gone) logHistory('removed', gone, { votes: (gone.votes || []).length });
     try{ await db.collection('recommendations').doc(id).delete(); }
     catch(e){ showToast("Couldn't remove — try again."); }
   }
@@ -4070,6 +4216,7 @@
     document.getElementById('historyList').addEventListener('click', handleScheduleAreaClick);
     nowReadingEl.addEventListener('click', handleScheduleAreaClick);
 
+    document.getElementById('bhFilter').addEventListener('change', renderBookHistory);
     document.getElementById('recShelfBtn').addEventListener('click', () => {
       recShow = recShow === 'shelf' ? 'all' : 'shelf';
       document.getElementById('recShow').value = recShow;
@@ -4082,7 +4229,7 @@
       confirmAction(`Move the ${ids.length} book${ids.length === 1 ? '' : 's'} with no votes to the bookshelf? They can be moved back any time.`, async () => {
         try{
           const batch = db.batch();
-          ids.forEach(i => batch.update(db.collection('recommendations').doc(i), { shelved: true }));
+          ids.forEach(i => { batch.update(db.collection('recommendations').doc(i), { shelved: true, shelvedAt: firebase.firestore.FieldValue.serverTimestamp() }); const r = recommendations.find(x => x.id === i) || { id: i }; batch.set(db.collection('history').doc(), historyDoc('shelved', r, { reason: 'Moved with all the books that had no votes', votes: 0 })); });
           await batch.commit();
           showToast('Moved to the bookshelf.');
         }catch(e){ showToast("Couldn't save — try again."); }
@@ -4454,6 +4601,7 @@
     db.collection('recommendations').orderBy('createdAt', 'asc').onSnapshot(snap => {
       recommendations = snap.docs.map(d => ({ id: d.id, votes: [], ...d.data() }));
       renderRecommendations();
+      purgeShelf();
     }, () => showToast("Couldn't load suggestions."));
 
     // If someone else with the same display name joined before you, ask the
@@ -4548,6 +4696,7 @@
       adminLinkWrap.style.display = isAdmin ? 'block' : 'none';
       document.getElementById('emailEveryoneLink').style.display = isAdmin ? 'inline' : 'none';
       document.getElementById('joinNavLink').style.display = isAdmin ? 'inline' : 'none';
+      document.getElementById('bookHistNavLink').style.display = isAdmin ? 'inline' : 'none';
       document.getElementById('remindRatingLink').style.display = isAdmin ? 'inline' : 'none';
       document.getElementById('textEveryoneLink').style.display = isAdmin ? 'inline' : 'none';
       checkOwnerValidity();
