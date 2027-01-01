@@ -864,6 +864,7 @@
     <div class="section-head">
       <p>Anyone can throw a title into the pool. Everyone gets one vote per book.</p>
     </div>
+    <div id="suggestBlurb"></div>
     <div id="deadlinesBanner"></div>
     <div class="form-panel suggest-hero" id="suggestFormPanel" style="scroll-margin-top:170px;">
       <h3 class="suggest-title">Suggest a book</h3>
@@ -942,7 +943,7 @@
     </div>
     <button class="outline-btn" id="recShelfBtn" type="button" style="width:100%; margin:0 0 12px;"></button>
     <div style="display:flex; align-items:baseline; justify-content:space-between; gap:12px; margin:0 0 10px;"><span id="recCount" style="color:var(--sand-dim); font-size:0.88rem;"></span><button class="link-btn" id="recReset" type="button" style="display:none; font-size:0.88rem; white-space:nowrap;">Back to default view</button></div>
-    <p id="recBulk" style="display:none; margin:0 0 12px;"><button class="link-btn" id="recShelfAll" type="button" style="font-size:0.85rem;"></button></p>
+    <p id="recBulk" style="display:none; margin:0 0 12px; font-size:0.85rem; color:var(--sand-dim);">Clean up: books with <select id="recShelfMax" style="background:var(--panel); border:1px solid var(--line-strong); color:var(--sand); font-size:0.85rem; padding:3px 6px; border-radius:4px;"><option value="0">0</option><option value="1">1</option><option value="2">2</option><option value="3" selected>3</option><option value="4">4</option><option value="5">5</option></select> or fewer votes <button class="link-btn" id="recShelfAll" type="button" style="font-size:0.85rem;"></button></p>
     <div id="recList"></div>
   </section>
 
@@ -1092,7 +1093,7 @@
     </div>
   </section>
 
-  <footer>Riptide Readers &middot; keep it, share it, read on.<br><span style="opacity:0.6; font-size:0.78rem;">Version: Jan 1, 2027, 4:39 PM CT</span></footer>
+  <footer>Riptide Readers &middot; keep it, share it, read on.<br><span style="opacity:0.6; font-size:0.78rem;">Version: Jan 1, 2027, 5:10 PM CT</span></footer>
 
 </div>
 </div>
@@ -1174,6 +1175,7 @@
   let removedUids = [];
   let suggestDeadline = null;
   let votingDeadline = null;
+  let firstSuggestDeadline = null;
   let deadlinesOff = false;
   let isOwner = false;
   let isAdmin = false;
@@ -1716,13 +1718,70 @@
     return !deadlinesOff && !!dateStr && todayStr() > dateStr;
   }
 
+  // ---- Round phases (all switched off when an admin hides the deadlines) ----
+  function votingIsClosed(){ return isPastDeadline(votingDeadline); }
+  function suggestingIsClosed(){ return isPastDeadline(suggestDeadline) && !votingIsClosed(); }
+  function inFirstPhase(){ return !deadlinesOff && !!firstSuggestDeadline && todayStr() <= firstSuggestDeadline && !votingIsClosed(); }
+  const CAP_30_FROM = '2027-01-10'; // the list holds 40 until January 9, then 30
+  function recCap(){ return todayStr() >= CAP_30_FROM ? 30 : 40; }
+  function myRecCount(){ const u = auth.currentUser ? auth.currentUser.uid : null; return u ? recommendations.filter(r => r.submittedByUid === u).length : 0; }
+  function shortDate(d){ const [y, m, dd] = d.split('-').map(Number); return new Date(y, m - 1, dd).toLocaleDateString('en-US', { month: 'short', day: 'numeric' }); }
+  function nextDay(d){ const [y, m, dd] = d.split('-').map(Number); const t = new Date(y, m - 1, dd + 1); return `${t.getFullYear()}-${String(t.getMonth() + 1).padStart(2, '0')}-${String(t.getDate()).padStart(2, '0')}`; }
+  function suggestNoteText(){
+    if(inFirstPhase() && myRecCount() >= 1) return `You've already suggested a book, so anything else you add now goes to the bookshelf. It can be brought back after ${shortDate(firstSuggestDeadline)}.`;
+    if(activeRecCount() >= recCap()) return `The suggestion list is full (${recCap()} books, not counting the bookshelf). You can still suggest a book. It will go to the bookshelf so it isn't lost, and can be brought back for voting when there's room.`;
+    return '';
+  }
+  function updateSuggestNote(){
+    const fn = document.getElementById('suggestFullNote');
+    if(!fn) return;
+    const t = suggestNoteText();
+    fn.style.display = t ? '' : 'none'; fn.textContent = t;
+  }
+  function renderSuggestBlurb(){
+    const el = document.getElementById('suggestBlurb');
+    if(!el) return;
+    updateSuggestNote();
+    const F = firstSuggestDeadline, S = suggestDeadline, V = votingDeadline;
+    if(deadlinesOff || (!F && !S && !V)){ el.innerHTML = ''; return; }
+    const today = todayStr();
+    const steps = [];
+    if(F) steps.push({ end: F, html: `<strong>Until ${shortDate(F)}:</strong> everyone adds one book they'd love to read. If you've already suggested one, any extras go straight to the bookshelf.` });
+    if(S) steps.push({ end: S, html: `<strong>${F ? shortDate(nextDay(F)) + ' to ' : 'Until '}${shortDate(S)}:</strong> suggestions are open to everyone until the list reaches ${recCap()} books. After that, new suggestions go to the bookshelf. This is also the time to bring a book back from the bookshelf.` });
+    if(V) steps.push({ end: V, html: `<strong>${S ? shortDate(nextDay(S)) + ' to ' : 'Until '}${shortDate(V)}:</strong> voting. Suggestions are closed.` });
+    let cur = steps.findIndex(x => today <= x.end);
+    const allDone = cur === -1;
+    const rows = steps.map((x, i) => {
+      const state = allDone || i < cur ? 'done' : (i === cur ? 'now' : 'next');
+      const mark = state === 'done' ? '&#10003;' : (state === 'now' ? '&#9654;' : '&#9675;');
+      const color = state === 'now' ? 'var(--sand)' : 'var(--sand-dim)';
+      return `<li style="display:flex; gap:10px; margin:7px 0; color:${color}; ${state === 'done' ? 'opacity:0.65;' : ''}"><span style="color:var(--accent); flex:none; width:16px;">${mark}</span><span>${x.html}${state === 'now' ? ' <em style="color:var(--accent); font-style:normal; font-weight:600;">(now)</em>' : ''}</span></li>`;
+    }).join('');
+    let extra = '';
+    if(inFirstPhase()){
+      const mine = myRecCount();
+      extra += mine ? `<p style="margin:10px 0 0; color:var(--sand);">&#10003; You've added your book. Thank you!</p>` : `<p style="margin:10px 0 0; color:var(--accent); font-weight:600;">You haven't suggested a book yet. Add one below.</p>`;
+      if(isAdmin){
+        const have = new Set(recommendations.map(r => r.submittedByUid).filter(Boolean));
+        const waiting = members.filter(m => !have.has(m.id));
+        extra += `<p style="margin:8px 0 0; color:var(--sand-dim); font-size:0.88rem;">${members.length - waiting.length} of ${members.length} members have suggested a book.${waiting.length ? ` Still waiting on: ${escapeHtml(waiting.map(m => m.name).sort().join(', '))}.` : ''}</p>`;
+      }
+    }
+    if(votingIsClosed()) extra += `<p style="margin:10px 0 0; color:var(--sand);">Voting has closed for this round. The next book gets picked soon.</p>`;
+    el.innerHTML = `<div style="margin:0 0 18px; padding:16px 18px; background:var(--panel); border-left:4px solid var(--accent); border-radius:4px;">
+      <div style="font-family:'Bitter',serif; font-weight:700; color:var(--accent); font-size:1.05rem; margin-bottom:4px;">How this round works</div>
+      <ul style="list-style:none; padding:0; margin:0; font-size:0.93rem; line-height:1.45;">${rows}</ul>${extra}
+      <p style="margin:10px 0 0; color:var(--sand-dim); font-size:0.85rem;">The list holds up to ${recCap()} books. You can always suggest more, and the extras go to the bookshelf so nothing is lost.</p>
+    </div>`;
+  }
+
   function updateSuggestFormVisibility(){
     const panel = document.getElementById('suggestFormPanel');
     const note = document.getElementById('suggestClosedNote');
     if(!panel || !note) return;
     // Suggestions close once their own deadline passes, but reopen once voting
     // wraps up too — that's the start of the next round.
-    const suggestingClosed = isPastDeadline(suggestDeadline) && !isPastDeadline(votingDeadline);
+    const suggestingClosed = suggestingIsClosed();
     panel.style.display = suggestingClosed ? 'none' : '';
     const jump = document.getElementById('jumpSuggest');
     if(jump) jump.style.display = suggestingClosed ? 'none' : '';
@@ -1731,11 +1790,12 @@
 
 
   const DEADLINE_KINDS = [
+    { key: 'firstSuggestDeadline', field: 'firstSuggestDeadline', closedLabel: "Everyone's first suggestion due", unsetLabel: "No deadline set for everyone's first suggestion.", setLabel: "Set the first-suggestion deadline" },
     { key: 'suggestDeadline', field: 'suggestDeadline', closedLabel: 'Suggestions close', unsetLabel: 'No deadline set for suggestions.', setLabel: 'Set a suggestion deadline' },
     { key: 'votingDeadline', field: 'votingDeadline', closedLabel: 'Voting closes', unsetLabel: 'No deadline set for voting.', setLabel: 'Set a voting deadline' }
   ];
-  function getDeadlineValue(key){ return key === 'suggestDeadline' ? suggestDeadline : votingDeadline; }
-  function setDeadlineValue(key, val){ if(key === 'suggestDeadline') suggestDeadline = val; else votingDeadline = val; }
+  function getDeadlineValue(key){ return key === 'firstSuggestDeadline' ? firstSuggestDeadline : (key === 'suggestDeadline' ? suggestDeadline : votingDeadline); }
+  function setDeadlineValue(key, val){ if(key === 'firstSuggestDeadline') firstSuggestDeadline = val; else if(key === 'suggestDeadline') suggestDeadline = val; else votingDeadline = val; }
 
   async function setDeadlinesOff(off){
     try{
@@ -1749,6 +1809,7 @@
     const el = document.getElementById('deadlinesBanner');
     if(!el) return;
     updateSuggestFormVisibility();
+    renderSuggestBlurb();
     if(deadlinesOff){
       el.innerHTML = isAdmin ? `<p style="margin:0 0 14px;"><button class="link-btn" id="deadlinesToggle" type="button">Deadlines are hidden — turn them on</button></p>` : '';
       const t = document.getElementById('deadlinesToggle');
@@ -1757,6 +1818,7 @@
     }
     el.innerHTML = DEADLINE_KINDS.map(kind => {
       const value = getDeadlineValue(kind.key);
+      if(!isAdmin) return '';
       if(value){
         const formatted = formatDeadline(value);
         return `
@@ -1796,6 +1858,7 @@
             await db.collection('meta').doc('config').set({ [kind.field]: val }, { merge: true });
             setDeadlineValue(kind.key, val);
             renderDeadlines();
+            renderRecommendations();
           }catch(e){ showToast("Couldn't save — try again."); }
         });
         row.querySelector('.clear-deadline-btn').addEventListener('click', async () => {
@@ -1825,6 +1888,7 @@
       removedUids = configData.removedUids || [];
       suggestDeadline = configData.suggestDeadline || null;
       votingDeadline = configData.votingDeadline || null;
+      firstSuggestDeadline = configData.firstSuggestDeadline || null;
       deadlinesOff = !!configData.deadlinesOff;
       isOwner = ownerId === user.uid;
       isAdmin = isOwner || adminIds.includes(user.uid);
@@ -3329,18 +3393,18 @@
     if(rb) rb.style.display = (filtered || inShelf || recSort !== 'votes') ? '' : 'none';
     const noun = inShelf ? 'on the bookshelf' : 'suggested';
     const plural = inShelf ? (total === 1 ? 'book' : 'books') : (total === 1 ? 'suggested book' : 'suggested books');
-    const full = activeRecCount() >= REC_CAP;
-    const fn = document.getElementById('suggestFullNote');
-    if(fn){ fn.style.display = full ? '' : 'none'; fn.textContent = `The suggestion list is full (${REC_CAP} books, not counting the bookshelf). You can still suggest a book. It will go to the bookshelf so it isn't lost, and can be brought back for voting when there's room.`; }
-    el.textContent = !total ? '' : (filtered ? `Showing ${shown} of ${total} ${inShelf ? 'books on the bookshelf' : plural}` : (inShelf ? `${total} ${total === 1 ? 'book' : 'books'} on the bookshelf` : `${total} of ${REC_CAP} ${plural}`));
+    updateSuggestNote();
+    renderSuggestBlurb();
+    el.textContent = !total ? '' : (filtered ? `Showing ${shown} of ${total} ${inShelf ? 'books on the bookshelf' : plural}` : (inShelf ? `${total} ${total === 1 ? 'book' : 'books'} on the bookshelf` : `${total} of ${recCap()} ${plural}`));
     const shelfN = recommendations.filter(r => r.shelved).length;
     const sb = document.getElementById('recShelfBtn');
     if(sb) sb.innerHTML = inShelf ? '&larr; Back to suggestions' : `Bookshelf &mdash; books set aside (${shelfN})`;
     const bulk = document.getElementById('recBulk');
     if(bulk){
-      const zero = recommendations.filter(r => !r.shelved && r.votes.length === 0).length;
-      bulk.style.display = (isAdmin && !inShelf && zero) ? '' : 'none';
-      document.getElementById('recShelfAll').textContent = `Move the ${zero} book${zero === 1 ? '' : 's'} with no votes to the bookshelf`;
+      const mx = parseInt(document.getElementById('recShelfMax').value, 10) || 0;
+      const zero = recommendations.filter(r => !r.shelved && r.votes.length <= mx).length;
+      bulk.style.display = (isAdmin && !inShelf && recommendations.some(r => !r.shelved)) ? '' : 'none';
+      document.getElementById('recShelfAll').textContent = zero ? `Move those ${zero} to the bookshelf` : '(none right now)';
     }
   }
   let recSort = 'votes', recShow = 'all', recWho = '';
@@ -3565,6 +3629,7 @@
   });
 
   function renderMembers(){
+    renderSuggestBlurb();
     const bp = document.getElementById('backupPanel');
     if(bp) bp.style.display = isAdmin ? 'block' : 'none';
     const pp = document.getElementById('pendingPanel');
@@ -3852,9 +3917,9 @@
     }catch(e){ showToast("Couldn't save — try again."); }
   });
 
-  const REC_CAP = 40;
   function activeRecCount(){ return recommendations.filter(r => !r.shelved).length; }
   async function addRecommendation(){
+    if(suggestingIsClosed()){ showToast('Suggestions are closed for this round.'); return; }
     let title = document.getElementById('recTitle').value.trim();
     let author = document.getElementById('recAuthor').value.trim();
     const note = document.getElementById('recNote').value.trim();
@@ -3899,18 +3964,20 @@
 
     const name = auth.currentUser ? (auth.currentUser.displayName || 'someone') : 'someone';
     const submitterUid = auth.currentUser ? auth.currentUser.uid : null;
-    const listFull = activeRecCount() >= REC_CAP;
+    const firstExtra = inFirstPhase() && myRecCount() >= 1;
+    const listFull = activeRecCount() >= recCap();
+    const toShelf = firstExtra || listFull;
     try{
       const payload = {
         title, author, note, description, submittedBy: name, submittedByUid: submitterUid, votes: [], votesDetail: {}, coverUrl: recCover, amazonUrl, goodreadsUrl,
         createdAt: firebase.firestore.FieldValue.serverTimestamp()
       };
-      if(listFull){ payload.shelved = true; payload.shelvedAt = firebase.firestore.FieldValue.serverTimestamp(); }
+      if(toShelf){ payload.shelved = true; payload.shelvedAt = firebase.firestore.FieldValue.serverTimestamp(); }
       const newRef = await db.collection('recommendations').add(payload);
       logHistory('suggested', { id: newRef.id, title, author, submittedBy: name });
-      if(listFull){
-        logHistory('shelved', { id: newRef.id, title, author, submittedBy: name }, { by: 'Automatic', byUid: null, reason: `Suggested while the list was full (${REC_CAP} books)` });
-        showToast('The list is full, so this one went to the bookshelf. It can be brought back when there is room.');
+      if(toShelf){
+        logHistory('shelved', { id: newRef.id, title, author, submittedBy: name }, { by: 'Automatic', byUid: null, reason: firstExtra ? 'Extra suggestion during the first-suggestion period (one book each)' : `Suggested while the list was full (${recCap()} books)` });
+        showToast(firstExtra ? `You've already suggested a book, so this one went to the bookshelf. It can be brought back after ${shortDate(firstSuggestDeadline)}.` : 'The list is full, so this one went to the bookshelf. It can be brought back when there is room.');
       }
     }catch(e){ showToast("Couldn't save — try again."); return; }
     document.getElementById('recTitle').value = '';
@@ -4041,7 +4108,9 @@
     try{
       const upd = { shelved: on };
       const rec = recommendations.find(r => r.id === id) || { id };
-      if(!on && activeRecCount() >= REC_CAP){ showToast(`The suggestion list is full (${REC_CAP} books), so this can't move back yet.`); return; }
+      if(!on && !isAdmin && inFirstPhase()){ showToast(`Bringing books back from the bookshelf opens after ${shortDate(firstSuggestDeadline)}.`); return; }
+      if(!on && !isAdmin && suggestingIsClosed()){ showToast("Suggestions are closed, so books can't be brought back right now."); return; }
+      if(!on && activeRecCount() >= recCap()){ showToast(`The suggestion list is full (${recCap()} books), so this can't move back yet.`); return; }
       if(on){ upd.bringBack = firebase.firestore.FieldValue.delete(); upd.shelvedAt = firebase.firestore.FieldValue.serverTimestamp(); }
       else{ upd.bringBack = { by: (auth.currentUser && auth.currentUser.displayName) || 'a member', reason: reason || '' }; upd.shelvedAt = firebase.firestore.FieldValue.delete(); }
       await db.collection('recommendations').doc(id).update(upd);
@@ -4056,6 +4125,7 @@
     const rec = recommendations.find(r => r.id === id);
     if(!rec) return;
     if(rec.shelved){ showToast('This one is on the bookshelf. Move it back to suggestions to vote.'); return; }
+    if(votingIsClosed()){ showToast('Voting has closed for this round.'); return; }
     const has = rec.votes.includes(uid);
     try{
       await db.collection('recommendations').doc(id).update({
@@ -4258,13 +4328,15 @@
       renderRecommendations();
       window.scrollTo({ top: 0, behavior: 'smooth' });
     });
+    document.getElementById('recShelfMax').addEventListener('change', renderRecommendations);
     document.getElementById('recShelfAll').addEventListener('click', () => {
-      const ids = recommendations.filter(r => !r.shelved && r.votes.length === 0).map(r => r.id);
+      const mx = parseInt(document.getElementById('recShelfMax').value, 10) || 0;
+      const ids = recommendations.filter(r => !r.shelved && r.votes.length <= mx).map(r => r.id);
       if(!ids.length) return;
-      confirmAction(`Move the ${ids.length} book${ids.length === 1 ? '' : 's'} with no votes to the bookshelf? They can be moved back any time.`, async () => {
+      confirmAction(`Move the ${ids.length} book${ids.length === 1 ? '' : 's'} with ${mx} or fewer votes to the bookshelf? They can be moved back any time.`, async () => {
         try{
           const batch = db.batch();
-          ids.forEach(i => { batch.update(db.collection('recommendations').doc(i), { shelved: true, shelvedAt: firebase.firestore.FieldValue.serverTimestamp() }); const r = recommendations.find(x => x.id === i) || { id: i }; batch.set(db.collection('history').doc(), historyDoc('shelved', r, { reason: 'Moved with all the books that had no votes', votes: 0 })); });
+          ids.forEach(i => { batch.update(db.collection('recommendations').doc(i), { shelved: true, shelvedAt: firebase.firestore.FieldValue.serverTimestamp() }); const r = recommendations.find(x => x.id === i) || { id: i }; batch.set(db.collection('history').doc(), historyDoc('shelved', r, { reason: `Moved in a cleanup (${mx} or fewer votes)`, votes: (r.votes || []).length })); });
           await batch.commit();
           showToast('Moved to the bookshelf.');
         }catch(e){ showToast("Couldn't save — try again."); }
@@ -4724,6 +4796,7 @@
       removedUids = data.removedUids || [];
       suggestDeadline = data.suggestDeadline || null;
       votingDeadline = data.votingDeadline || null;
+      firstSuggestDeadline = data.firstSuggestDeadline || null;
       deadlinesOff = !!data.deadlinesOff;
       isOwner = ownerId === auth.currentUser.uid;
       isAdmin = isOwner || adminIds.includes(auth.currentUser.uid);
