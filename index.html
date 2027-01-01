@@ -328,6 +328,7 @@
   .early-note{ font-size:0.8rem; color:var(--sand-dim); margin:6px 0 2px; }
   .edit-review{ background:none; border:0; color:var(--sand-dim); cursor:pointer; padding:4px; line-height:0; border-radius:3px; }
   .edit-review:hover{ color:var(--accent); }
+  .vote-btn.shelved-count{ opacity:0.55; cursor:default; }
   .review-editor{ margin-top:6px; }
   .review-editor .review-input{ width:100%; min-height:150px; background:var(--panel); border:1px solid var(--line-strong); color:var(--sand); font-family:'Work Sans',sans-serif; font-size:1rem; line-height:1.5; padding:10px 12px; border-radius:4px; resize:vertical; box-sizing:border-box; }
   .review-editor[hidden]{ display:none; }
@@ -882,13 +883,16 @@
           <option value="none">No votes yet</option>
           <option value="mine">Ones I voted for</option>
           <option value="notmine">Ones I haven't voted on</option>
+          <option value="shelf">Bookshelf (set aside)</option>
         </select>
       </label>
       <label style="font-size:0.78rem; color:var(--sand-dim); grid-column:1 / -1;">Suggested by
         <select id="recWho" style="background:var(--panel); border:1px solid var(--line-strong); color:var(--sand); font-family:'Work Sans',sans-serif; font-size:0.9rem; padding:8px 8px; border-radius:4px; width:100%;"><option value="">Everyone</option></select>
       </label>
     </div>
+    <button class="outline-btn" id="recShelfBtn" type="button" style="width:100%; margin:0 0 12px;"></button>
     <div style="display:flex; align-items:baseline; justify-content:space-between; gap:12px; margin:0 0 10px;"><span id="recCount" style="color:var(--sand-dim); font-size:0.88rem;"></span><button class="link-btn" id="recReset" type="button" style="display:none; font-size:0.88rem; white-space:nowrap;">Back to default view</button></div>
+    <p id="recBulk" style="display:none; margin:0 0 12px;"><button class="link-btn" id="recShelfAll" type="button" style="font-size:0.85rem;"></button></p>
     <div id="recList"></div>
     <p id="suggestClosedNote" style="display:none; color:var(--sand-dim); font-size:0.9rem; margin-top:32px; padding-top:24px; border-top:1px dashed var(--line-strong);">Suggestions are closed for this round — cast your vote above. Suggesting opens back up once voting wraps up.</p>
     <div class="form-panel" id="suggestFormPanel" style="scroll-margin-top:170px;">
@@ -1062,7 +1066,7 @@
     </div>
   </section>
 
-  <footer>Riptide Readers &middot; keep it, share it, read on.<br><span style="opacity:0.6; font-size:0.78rem;">Version: Dec 31, 2026, 3:40 PM CT</span></footer>
+  <footer>Riptide Readers &middot; keep it, share it, read on.<br><span style="opacity:0.6; font-size:0.78rem;">Version: Jan 1, 2027, 3:59 PM CT</span></footer>
 
 </div>
 </div>
@@ -3266,17 +3270,21 @@
     const q = recSearchQ.trim();
     if(!q){ box.style.display = 'none'; box.innerHTML = ''; return; }
     const onSchedule = schedule.filter(e => bookMatchesQuery(e, q));
+    const onShelf = recommendations.filter(r => r.shelved && bookMatchesQuery(r, q));
     let html = '';
     if(matchCount > 0){
       html += `<strong>Yes, it's here.</strong> ${matchCount} match${matchCount === 1 ? '' : 'es'} below. You can vote for ${matchCount === 1 ? 'it' : 'the one you want'} there.`;
     }else{
       html += `<strong>Not on the suggested list.</strong>`;
     }
+    if(onShelf.length){
+      html += `<br>On the bookshelf: ` + onShelf.map(r => escapeHtml(r.title)).join(', ') + `. <button class="link-btn rec-view-shelf" type="button">View bookshelf</button>`;
+    }
     if(onSchedule.length){
       html += `<br>Already on the schedule: ` + onSchedule.map(e => `${escapeHtml(e.title)} (${escapeHtml(e.month || '')})`).join(', ') + '.';
     }
     const formOpen = document.getElementById('suggestFormPanel').style.display !== 'none';
-    if(matchCount === 0 && !onSchedule.length && formOpen){
+    if(matchCount === 0 && !onSchedule.length && !onShelf.length && formOpen){
       html += `<br><button class="link-btn rec-search-suggest" type="button">Suggest "${escapeHtml(q)}"</button>`;
     }
     html += `<br><button class="link-btn rec-search-clear" type="button">Clear search</button>`;
@@ -3287,12 +3295,24 @@
   function updateRecCount(shown){
     const el = document.getElementById('recCount');
     if(!el) return;
-    const total = recommendations.length;
+    const inShelf = recShow === 'shelf';
+    const total = recommendations.filter(r => !!r.shelved === inShelf).length;
     const q = recSearchQ.trim();
-    const filtered = q || recWho || recShow !== 'all';
+    const filtered = q || recWho || (recShow !== 'all' && !inShelf);
     const rb = document.getElementById('recReset');
-    if(rb) rb.style.display = (filtered || recSort !== 'votes') ? '' : 'none';
-    el.textContent = !total ? '' : (filtered ? `Showing ${shown} of ${total} suggested book${total === 1 ? '' : 's'}` : `${total} suggested book${total === 1 ? '' : 's'}`);
+    if(rb) rb.style.display = (filtered || inShelf || recSort !== 'votes') ? '' : 'none';
+    const noun = inShelf ? 'on the bookshelf' : 'suggested';
+    const plural = inShelf ? (total === 1 ? 'book' : 'books') : (total === 1 ? 'suggested book' : 'suggested books');
+    el.textContent = !total ? '' : (filtered ? `Showing ${shown} of ${total} ${inShelf ? 'books on the bookshelf' : plural}` : (inShelf ? `${total} ${total === 1 ? 'book' : 'books'} on the bookshelf` : `${total} ${plural}`));
+    const shelfN = recommendations.filter(r => r.shelved).length;
+    const sb = document.getElementById('recShelfBtn');
+    if(sb) sb.innerHTML = inShelf ? '&larr; Back to suggestions' : `Bookshelf &mdash; books set aside (${shelfN})`;
+    const bulk = document.getElementById('recBulk');
+    if(bulk){
+      const zero = recommendations.filter(r => !r.shelved && r.votes.length === 0).length;
+      bulk.style.display = (isAdmin && !inShelf && zero) ? '' : 'none';
+      document.getElementById('recShelfAll').textContent = `Move the ${zero} book${zero === 1 ? '' : 's'} with no votes to the bookshelf`;
+    }
   }
   let recSort = 'votes', recShow = 'all', recWho = '';
   function recWhoKey(r){ return r.submittedByUid || ('n:' + (r.submittedBy || 'someone')); }
@@ -3300,7 +3320,7 @@
     const el = document.getElementById('recWho');
     if(!el) return;
     const seen = new Map();
-    recommendations.forEach(r => { const k = recWhoKey(r); const e = seen.get(k) || { name: r.submittedBy || 'Someone', n: 0 }; e.n++; seen.set(k, e); });
+    recommendations.filter(r => !!r.shelved === (recShow === 'shelf')).forEach(r => { const k = recWhoKey(r); const e = seen.get(k) || { name: r.submittedBy || 'Someone', n: 0 }; e.n++; seen.set(k, e); });
     const opts = [...seen.entries()].sort((a, b) => a[1].name.localeCompare(b[1].name));
     if(recWho && !seen.has(recWho)) recWho = '';
     el.innerHTML = '<option value="">Everyone</option>' + opts.map(([k, e]) => `<option value="${escapeHtml(k)}" ${k === recWho ? 'selected' : ''}>${escapeHtml(e.name)} (${e.n})</option>`).join('');
@@ -3315,12 +3335,14 @@
     }
     const uid = auth.currentUser ? auth.currentUser.uid : null;
     const order = new Map(recommendations.map((r, i) => [r.id, i]));
-    let sorted = [...recommendations];
+    const inShelf = recShow === 'shelf';
+    let sorted = recommendations.filter(r => !!r.shelved === inShelf);
     const q = recSearchQ.trim();
     if(q) sorted = sorted.filter(r => bookMatchesQuery(r, q));
-    updateRecSearchResult(q ? sorted.length : 0);
+    updateRecSearchResult(q ? recommendations.filter(r => !r.shelved && bookMatchesQuery(r, q)).length : 0);
     if(recWho) sorted = sorted.filter(r => recWhoKey(r) === recWho);
-    if(recShow === 'none') sorted = sorted.filter(r => r.votes.length === 0);
+    if(inShelf){ /* everything on the shelf */ }
+    else if(recShow === 'none') sorted = sorted.filter(r => r.votes.length === 0);
     else if(recShow === 'mine') sorted = sorted.filter(r => uid && r.votes.includes(uid));
     else if(recShow === 'notmine') sorted = sorted.filter(r => !(uid && r.votes.includes(uid)));
     const byTitle = (x, y) => (x.title || '').localeCompare(y.title || '');
@@ -3336,7 +3358,7 @@
     sorted.sort(cmp);
     updateRecCount(sorted.length);
     if(sorted.length === 0){
-      recListEl.innerHTML = (recWho || recShow !== 'all') ? `<p class="empty-state">No books match these filters.</p>` : '';
+      recListEl.innerHTML = inShelf ? (q ? '' : `<p class="empty-state">The bookshelf is empty. Books set aside for now will show up here.</p>`) : ((recWho || recShow !== 'all') ? `<p class="empty-state">No books match these filters.</p>` : '');
       return;
     }
     recListEl.innerHTML = sorted.map(rec => {
@@ -3349,10 +3371,10 @@
       return `
       <div class="rec" data-id="${rec.id}">
         <div class="rec-vote">
-          <button class="vote-btn ${voted ? 'voted' : ''}" data-id="${rec.id}">
+          ${rec.shelved ? `<div class="vote-btn shelved-count" data-id="${rec.id}"><span class="count">${rec.votes.length}</span><span class="label">${rec.votes.length === 1 ? 'vote' : 'votes'}</span></div>` : `<button class="vote-btn ${voted ? 'voted' : ''}" data-id="${rec.id}">
             <span class="count">${rec.votes.length}</span>
             <span class="label">${voted ? 'Voted' : 'Vote'}</span>
-          </button>
+          </button>`}
         </div>
         ${rec.coverUrl ? `<div class="rec-cover"><img class="book-open" data-kind="rec" data-id="${rec.id}" src="${rec.coverUrl}" alt=""></div>` : ''}
         <div class="rec-body">
@@ -3360,7 +3382,7 @@
           <div class="byline">${escapeHtml(rec.author)}</div>
           ${rec.description ? `<p class="desc">${escapeHtml(snippet)}${moreLink}</p>` : ''}
           ${rec.note ? (() => { const sn = shortNote(rec.note); return `<p class="note">${escapeHtml(sn.text)}${sn.truncated ? ` <button class="link-btn book-open" data-kind="rec" data-id="${rec.id}" style="font-size:0.85rem;">Read more</button>` : ''}</p>`; })() : ''}
-          <div class="meta">Suggested by ${escapeHtml(rec.submittedBy || 'someone')}${isAdmin ? `<button class="link-btn schedule-rec" data-id="${rec.id}">Schedule this</button><button class="link-btn edit-rec" data-id="${rec.id}">Edit</button>` : ''}${canRemove ? `<button class="link-btn remove-rec" data-id="${rec.id}">Remove</button>` : ''}</div>
+          <div class="meta">Suggested by ${escapeHtml(rec.submittedBy || 'someone')}${isAdmin ? `${rec.shelved ? `<button class="link-btn unshelve-rec" data-id="${rec.id}">Move back to suggestions</button>` : `<button class="link-btn schedule-rec" data-id="${rec.id}">Schedule this</button>`}<button class="link-btn edit-rec" data-id="${rec.id}">Edit</button>${rec.shelved ? '' : `<button class="link-btn shelve-rec" data-id="${rec.id}">Move to bookshelf</button>`}` : ''}${canRemove ? `<button class="link-btn remove-rec" data-id="${rec.id}">Remove</button>` : ''}</div>
           ${voterNames.length ? `<div class="meta">Voted by ${escapeHtml(voterNames.join(', '))}</div>` : ''}
         </div>
       </div>`;
@@ -3836,12 +3858,19 @@
     recCover = null;
   }
 
+  async function setShelved(id, on){
+    try{
+      await db.collection('recommendations').doc(id).update({ shelved: on });
+      showToast(on ? 'Moved to the bookshelf.' : 'Moved back to suggestions.');
+    }catch(e){ showToast("Couldn't save — try again."); }
+  }
   async function toggleVote(id){
     const uid = auth.currentUser ? auth.currentUser.uid : null;
     if(!uid) return;
     const name = auth.currentUser.displayName || 'someone';
     const rec = recommendations.find(r => r.id === id);
     if(!rec) return;
+    if(rec.shelved){ showToast('This one is on the bookshelf. Move it back to suggestions to vote.'); return; }
     const has = rec.votes.includes(uid);
     try{
       await db.collection('recommendations').doc(id).update({
@@ -4035,6 +4064,24 @@
     document.getElementById('historyList').addEventListener('click', handleScheduleAreaClick);
     nowReadingEl.addEventListener('click', handleScheduleAreaClick);
 
+    document.getElementById('recShelfBtn').addEventListener('click', () => {
+      recShow = recShow === 'shelf' ? 'all' : 'shelf';
+      document.getElementById('recShow').value = recShow;
+      renderRecommendations();
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    });
+    document.getElementById('recShelfAll').addEventListener('click', () => {
+      const ids = recommendations.filter(r => !r.shelved && r.votes.length === 0).map(r => r.id);
+      if(!ids.length) return;
+      confirmAction(`Move the ${ids.length} book${ids.length === 1 ? '' : 's'} with no votes to the bookshelf? They can be moved back any time.`, async () => {
+        try{
+          const batch = db.batch();
+          ids.forEach(i => batch.update(db.collection('recommendations').doc(i), { shelved: true }));
+          await batch.commit();
+          showToast('Moved to the bookshelf.');
+        }catch(e){ showToast("Couldn't save — try again."); }
+      }, 'Yes, move them');
+    });
     document.getElementById('recReset').addEventListener('click', () => {
       recSort = 'votes'; recShow = 'all'; recWho = ''; recSearchQ = '';
       document.getElementById('recSort').value = 'votes';
@@ -4050,6 +4097,12 @@
       renderRecommendations();
     });
     document.getElementById('recSearchResult').addEventListener('click', (e) => {
+      if(e.target.closest('.rec-view-shelf')){
+        recShow = 'shelf';
+        document.getElementById('recShow').value = 'shelf';
+        renderRecommendations();
+        return;
+      }
       if(e.target.closest('.rec-search-clear')){
         recSearchQ = '';
         document.getElementById('recSearch').value = '';
@@ -4067,6 +4120,10 @@
       const rem = e.target.closest('.remove-rec');
       const edit = e.target.closest('.edit-rec');
       const sched = e.target.closest('.schedule-rec');
+      const shelve = e.target.closest('.shelve-rec');
+      const unshelve = e.target.closest('.unshelve-rec');
+      if(shelve) setShelved(shelve.dataset.id, true);
+      if(unshelve) setShelved(unshelve.dataset.id, false);
       if(vote) toggleVote(vote.dataset.id);
       if(rem) removeRecommendation(rem.dataset.id);
       if(edit) openEditRec(edit.dataset.id);
