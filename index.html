@@ -1038,6 +1038,7 @@
   </section>
 
   <section id="members" class="tab-section">
+    <div id="memberTotal" style="display:flex; align-items:baseline; gap:10px; margin:0 0 14px;"></div>
     <div class="section-head" style="display:flex; justify-content:space-between; align-items:flex-end; gap:16px; flex-wrap:wrap;">
       <div>
         <p>Everyone who's signed up, built automatically from your club's logins.</p>
@@ -1091,7 +1092,7 @@
     </div>
   </section>
 
-  <footer>Riptide Readers &middot; keep it, share it, read on.<br><span style="opacity:0.6; font-size:0.78rem;">Version: Jan 1, 2027, 4:34 PM CT</span></footer>
+  <footer>Riptide Readers &middot; keep it, share it, read on.<br><span style="opacity:0.6; font-size:0.78rem;">Version: Jan 1, 2027, 4:39 PM CT</span></footer>
 
 </div>
 </div>
@@ -3584,6 +3585,8 @@
     }
     const navM = document.querySelector('.topnav a[data-tab="members"]');
     if(navM) navM.textContent = (isAdmin && pendingMembers.length) ? `Members (${pendingMembers.length} new)` : 'Members';
+    const mt = document.getElementById('memberTotal');
+    if(mt) mt.innerHTML = members.length ? `<span style="font-family:'Bitter',serif; font-size:2.2rem; font-weight:700; color:var(--accent); line-height:1;">${members.length}</span><span style="color:var(--sand); font-size:1.05rem;">member${members.length === 1 ? '' : 's'} in the club</span>` : '';
     if(members.length === 0){
       memberListEl.innerHTML = `<p class="empty-state">No members added yet.</p>`;
       return;
