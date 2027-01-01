@@ -704,6 +704,7 @@
   <div class="overlay-card" style="background:var(--panel); padding:28px; border-radius:6px; border:1px solid var(--line-strong); text-align:center;">
     <h1 id="genericConfirmTitle" style="font-size:1.3rem;">Are you sure?</h1>
     <p id="genericConfirmText" style="margin-top:10px;"></p>
+    <textarea id="genericConfirmReason" maxlength="200" placeholder="Reason (optional), like: we have a theme month coming up" style="display:none; width:100%; min-height:80px; margin-top:14px; background:var(--bg); border:1px solid var(--line-strong); color:var(--sand); font-family:'Work Sans',sans-serif; font-size:0.95rem; padding:10px; border-radius:4px; box-sizing:border-box;"></textarea>
     <div style="display:flex; flex-direction:column; gap:10px; margin-top:22px;">
       <button class="overlay-submit" id="genericConfirmYes" style="margin-top:0;">Yes</button>
       <button class="link-btn" id="genericConfirmCancel" type="button">Cancel</button>
@@ -1066,7 +1067,7 @@
     </div>
   </section>
 
-  <footer>Riptide Readers &middot; keep it, share it, read on.<br><span style="opacity:0.6; font-size:0.78rem;">Version: Jan 1, 2027, 3:59 PM CT</span></footer>
+  <footer>Riptide Readers &middot; keep it, share it, read on.<br><span style="opacity:0.6; font-size:0.78rem;">Version: Jan 1, 2027, 4:02 PM CT</span></footer>
 
 </div>
 </div>
@@ -1644,7 +1645,9 @@
   });
 
   let pendingConfirmAction = null;
-  function confirmAction(message, onYes, yesLabel, title){
+  function confirmAction(message, onYes, yesLabel, title, withReason){
+    const rs = document.getElementById('genericConfirmReason');
+    rs.value = ''; rs.style.display = withReason ? 'block' : 'none';
     document.getElementById('genericConfirmTitle').textContent = title || 'Are you sure?';
     document.getElementById('genericConfirmText').textContent = message;
     document.getElementById('genericConfirmYes').textContent = yesLabel || 'Yes';
@@ -1655,7 +1658,8 @@
     document.getElementById('genericConfirmOverlay').style.display = 'none';
     const fn = pendingConfirmAction;
     pendingConfirmAction = null;
-    if(fn) fn();
+    const reason = document.getElementById('genericConfirmReason').value.trim();
+    if(fn) fn(reason);
   });
   document.getElementById('genericConfirmCancel').addEventListener('click', () => {
     document.getElementById('genericConfirmOverlay').style.display = 'none';
@@ -3382,7 +3386,8 @@
           <div class="byline">${escapeHtml(rec.author)}</div>
           ${rec.description ? `<p class="desc">${escapeHtml(snippet)}${moreLink}</p>` : ''}
           ${rec.note ? (() => { const sn = shortNote(rec.note); return `<p class="note">${escapeHtml(sn.text)}${sn.truncated ? ` <button class="link-btn book-open" data-kind="rec" data-id="${rec.id}" style="font-size:0.85rem;">Read more</button>` : ''}</p>`; })() : ''}
-          <div class="meta">Suggested by ${escapeHtml(rec.submittedBy || 'someone')}${isAdmin ? `${rec.shelved ? `<button class="link-btn unshelve-rec" data-id="${rec.id}">Move back to suggestions</button>` : `<button class="link-btn schedule-rec" data-id="${rec.id}">Schedule this</button>`}<button class="link-btn edit-rec" data-id="${rec.id}">Edit</button>${rec.shelved ? '' : `<button class="link-btn shelve-rec" data-id="${rec.id}">Move to bookshelf</button>`}` : ''}${canRemove ? `<button class="link-btn remove-rec" data-id="${rec.id}">Remove</button>` : ''}</div>
+          <div class="meta">Suggested by ${escapeHtml(rec.submittedBy || 'someone')}${rec.shelved ? `<button class="link-btn unshelve-rec" data-id="${rec.id}">Move back to suggestions</button>` : ''}${isAdmin ? `${rec.shelved ? '' : `<button class="link-btn schedule-rec" data-id="${rec.id}">Schedule this</button>`}<button class="link-btn edit-rec" data-id="${rec.id}">Edit</button>${rec.shelved ? '' : `<button class="link-btn shelve-rec" data-id="${rec.id}">Move to bookshelf</button>`}` : ''}${canRemove ? `<button class="link-btn remove-rec" data-id="${rec.id}">Remove</button>` : ''}</div>
+          ${rec.bringBack && !rec.shelved ? `<p class="note">Brought back by ${escapeHtml(rec.bringBack.by || 'a member')}${rec.bringBack.reason ? ': ' + escapeHtml(rec.bringBack.reason) : ''}</p>` : ''}
           ${voterNames.length ? `<div class="meta">Voted by ${escapeHtml(voterNames.join(', '))}</div>` : ''}
         </div>
       </div>`;
@@ -3858,9 +3863,12 @@
     recCover = null;
   }
 
-  async function setShelved(id, on){
+  async function setShelved(id, on, reason){
     try{
-      await db.collection('recommendations').doc(id).update({ shelved: on });
+      const upd = { shelved: on };
+      if(on) upd.bringBack = firebase.firestore.FieldValue.delete();
+      else upd.bringBack = { by: (auth.currentUser && auth.currentUser.displayName) || 'a member', reason: reason || '' };
+      await db.collection('recommendations').doc(id).update(upd);
       showToast(on ? 'Moved to the bookshelf.' : 'Moved back to suggestions.');
     }catch(e){ showToast("Couldn't save — try again."); }
   }
@@ -4123,7 +4131,10 @@
       const shelve = e.target.closest('.shelve-rec');
       const unshelve = e.target.closest('.unshelve-rec');
       if(shelve) setShelved(shelve.dataset.id, true);
-      if(unshelve) setShelved(unshelve.dataset.id, false);
+      if(unshelve){
+        const bk = recommendations.find(r => r.id === unshelve.dataset.id);
+        confirmAction(`Move "${bk ? bk.title : 'this book'}" back to suggestions so it can be voted on again?`, (reason) => setShelved(unshelve.dataset.id, false, reason), 'Move it back', 'Bring it back?', true);
+      }
       if(vote) toggleVote(vote.dataset.id);
       if(rem) removeRecommendation(rem.dataset.id);
       if(edit) openEditRec(edit.dataset.id);
