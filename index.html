@@ -349,6 +349,9 @@
   .empty-state{ color:var(--sand-dim); font-style:italic; padding:8px 0 4px; }
 
   .form-panel{ margin-top:32px; padding-top:24px; border-top:1px dashed var(--line-strong); }
+  .form-panel.suggest-hero{ margin:6px 0 26px; padding:20px 18px 22px; background:var(--panel); border:1px solid var(--accent); border-left-width:5px; border-radius:6px; box-shadow:0 6px 22px rgba(0,0,0,0.25); }
+  .form-panel.suggest-hero .suggest-title{ font-family:'Bitter',serif; font-size:1.5rem; font-weight:700; color:var(--accent); margin:0 0 4px; }
+  .form-panel.suggest-hero .suggest-sub{ color:var(--sand-dim); font-size:0.92rem; line-height:1.45; margin:0 0 18px; }
   .form-panel h3{ font-size:1.05rem; font-weight:600; color:var(--sand-dim); margin-bottom:16px; }
   .field-row{ display:flex; gap:16px; flex-wrap:wrap; margin-bottom:14px; align-items:flex-end; }
   .field{ flex:1; min-width:180px; display:flex; flex-direction:column; gap:6px; }
@@ -859,45 +862,11 @@
   <section id="suggest" class="tab-section">
     <div class="section-head">
       <p>Anyone can throw a title into the pool. Everyone gets one vote per book.</p>
-      <button class="outline-btn" id="jumpSuggest" type="button" style="margin-top:10px;">+ Suggest a book &darr;</button>
     </div>
     <div id="deadlinesBanner"></div>
-    <div class="rec-search">
-      <input id="recSearch" type="search" placeholder="Search suggested books by title or author" autocomplete="off" autocapitalize="none" enterkeyhint="search">
-      <div id="recSearchResult" class="rec-search-result" style="display:none;"></div>
-    </div>
-    <div id="recControls" style="display:grid; grid-template-columns:1fr 1fr; gap:10px; margin:0 0 12px;">
-      <label style="font-size:0.78rem; color:var(--sand-dim);">Sort by
-        <select id="recSort" style="background:var(--panel); border:1px solid var(--line-strong); color:var(--sand); font-family:'Work Sans',sans-serif; font-size:0.9rem; padding:8px 8px; border-radius:4px; width:100%;">
-          <option value="votes">Most votes</option>
-          <option value="newest">Newest added</option>
-          <option value="oldest">Oldest added</option>
-          <option value="fewest">Fewest votes</option>
-          <option value="title">Title (A–Z)</option>
-          <option value="author">Author (A–Z)</option>
-          <option value="who">Suggested by (A–Z)</option>
-        </select>
-      </label>
-      <label style="font-size:0.78rem; color:var(--sand-dim);">Show
-        <select id="recShow" style="background:var(--panel); border:1px solid var(--line-strong); color:var(--sand); font-family:'Work Sans',sans-serif; font-size:0.9rem; padding:8px 8px; border-radius:4px; width:100%;">
-          <option value="all">All books</option>
-          <option value="none">No votes yet</option>
-          <option value="mine">Ones I voted for</option>
-          <option value="notmine">Ones I haven't voted on</option>
-          <option value="shelf">Bookshelf (set aside)</option>
-        </select>
-      </label>
-      <label style="font-size:0.78rem; color:var(--sand-dim); grid-column:1 / -1;">Suggested by
-        <select id="recWho" style="background:var(--panel); border:1px solid var(--line-strong); color:var(--sand); font-family:'Work Sans',sans-serif; font-size:0.9rem; padding:8px 8px; border-radius:4px; width:100%;"><option value="">Everyone</option></select>
-      </label>
-    </div>
-    <button class="outline-btn" id="recShelfBtn" type="button" style="width:100%; margin:0 0 12px;"></button>
-    <div style="display:flex; align-items:baseline; justify-content:space-between; gap:12px; margin:0 0 10px;"><span id="recCount" style="color:var(--sand-dim); font-size:0.88rem;"></span><button class="link-btn" id="recReset" type="button" style="display:none; font-size:0.88rem; white-space:nowrap;">Back to default view</button></div>
-    <p id="recBulk" style="display:none; margin:0 0 12px;"><button class="link-btn" id="recShelfAll" type="button" style="font-size:0.85rem;"></button></p>
-    <div id="recList"></div>
-    <p id="suggestClosedNote" style="display:none; color:var(--sand-dim); font-size:0.9rem; margin-top:32px; padding-top:24px; border-top:1px dashed var(--line-strong);">Suggestions are closed for this round — cast your vote above. Suggesting opens back up once voting wraps up.</p>
-    <div class="form-panel" id="suggestFormPanel" style="scroll-margin-top:170px;">
-      <div style="display:flex; align-items:baseline; justify-content:space-between; gap:12px;"><h3>Suggest a book</h3><button class="outline-btn" id="suggestToTop" type="button" style="padding:5px 12px; font-size:0.82rem;">&uarr; Back to top</button></div>
+    <div class="form-panel suggest-hero" id="suggestFormPanel" style="scroll-margin-top:170px;">
+      <h3 class="suggest-title">Suggest a book</h3>
+      <p class="suggest-sub">Got a book you think we&rsquo;d love? Add it to the pool so everyone can vote on it.</p>
       <div class="field-row">
         <div class="field">
           <label for="recTitle">Book title</label>
@@ -939,6 +908,40 @@
         <button class="link-btn" id="recCancel" type="button">Cancel</button>
       </div>
     </div>
+    <p id="suggestClosedNote" style="display:none; color:var(--sand-dim); font-size:0.9rem; margin:0 0 20px; padding:14px 16px; border:1px dashed var(--line-strong); border-radius:6px;">Suggestions are closed for this round — cast your vote above. Suggesting opens back up once voting wraps up.</p>
+    <div class="rec-search">
+      <input id="recSearch" type="search" placeholder="Search suggested books by title or author" autocomplete="off" autocapitalize="none" enterkeyhint="search">
+      <div id="recSearchResult" class="rec-search-result" style="display:none;"></div>
+    </div>
+    <div id="recControls" style="display:grid; grid-template-columns:1fr 1fr; gap:10px; margin:0 0 12px;">
+      <label style="font-size:0.78rem; color:var(--sand-dim);">Sort by
+        <select id="recSort" style="background:var(--panel); border:1px solid var(--line-strong); color:var(--sand); font-family:'Work Sans',sans-serif; font-size:0.9rem; padding:8px 8px; border-radius:4px; width:100%;">
+          <option value="votes">Most votes</option>
+          <option value="newest">Newest added</option>
+          <option value="oldest">Oldest added</option>
+          <option value="fewest">Fewest votes</option>
+          <option value="title">Title (A–Z)</option>
+          <option value="author">Author (A–Z)</option>
+          <option value="who">Suggested by (A–Z)</option>
+        </select>
+      </label>
+      <label style="font-size:0.78rem; color:var(--sand-dim);">Show
+        <select id="recShow" style="background:var(--panel); border:1px solid var(--line-strong); color:var(--sand); font-family:'Work Sans',sans-serif; font-size:0.9rem; padding:8px 8px; border-radius:4px; width:100%;">
+          <option value="all">All books</option>
+          <option value="none">No votes yet</option>
+          <option value="mine">Ones I voted for</option>
+          <option value="notmine">Ones I haven't voted on</option>
+          <option value="shelf">Bookshelf (set aside)</option>
+        </select>
+      </label>
+      <label style="font-size:0.78rem; color:var(--sand-dim); grid-column:1 / -1;">Suggested by
+        <select id="recWho" style="background:var(--panel); border:1px solid var(--line-strong); color:var(--sand); font-family:'Work Sans',sans-serif; font-size:0.9rem; padding:8px 8px; border-radius:4px; width:100%;"><option value="">Everyone</option></select>
+      </label>
+    </div>
+    <button class="outline-btn" id="recShelfBtn" type="button" style="width:100%; margin:0 0 12px;"></button>
+    <div style="display:flex; align-items:baseline; justify-content:space-between; gap:12px; margin:0 0 10px;"><span id="recCount" style="color:var(--sand-dim); font-size:0.88rem;"></span><button class="link-btn" id="recReset" type="button" style="display:none; font-size:0.88rem; white-space:nowrap;">Back to default view</button></div>
+    <p id="recBulk" style="display:none; margin:0 0 12px;"><button class="link-btn" id="recShelfAll" type="button" style="font-size:0.85rem;"></button></p>
+    <div id="recList"></div>
   </section>
 
   <section id="announcements" class="tab-section">
@@ -1067,7 +1070,7 @@
     </div>
   </section>
 
-  <footer>Riptide Readers &middot; keep it, share it, read on.<br><span style="opacity:0.6; font-size:0.78rem;">Version: Jan 1, 2027, 4:02 PM CT</span></footer>
+  <footer>Riptide Readers &middot; keep it, share it, read on.<br><span style="opacity:0.6; font-size:0.78rem;">Version: Jan 1, 2027, 4:16 PM CT</span></footer>
 
 </div>
 </div>
@@ -1704,11 +1707,6 @@
     note.style.display = suggestingClosed ? 'block' : 'none';
   }
 
-  document.getElementById('suggestToTop').addEventListener('click', () => window.scrollTo({ top: 0, behavior: 'smooth' }));
-  document.getElementById('jumpSuggest').addEventListener('click', () => {
-    const panel = document.getElementById('suggestFormPanel');
-    if(panel) panel.scrollIntoView({ behavior: 'smooth', block: 'start' });
-  });
 
   const DEADLINE_KINDS = [
     { key: 'suggestDeadline', field: 'suggestDeadline', closedLabel: 'Suggestions close', unsetLabel: 'No deadline set for suggestions.', setLabel: 'Set a suggestion deadline' },
