@@ -1093,7 +1093,7 @@
     </div>
   </section>
 
-  <footer>Riptide Readers &middot; keep it, share it, read on.<br><span style="opacity:0.6; font-size:0.78rem;">Version: Jan 1, 2027, 5:10 PM CT</span></footer>
+  <footer>Riptide Readers &middot; keep it, share it, read on.<br><span style="opacity:0.6; font-size:0.78rem;">Version: Jan 2, 2027, 7:15 AM CT</span></footer>
 
 </div>
 </div>
@@ -1782,10 +1782,13 @@
     // Suggestions close once their own deadline passes, but reopen once voting
     // wraps up too — that's the start of the next round.
     const suggestingClosed = suggestingIsClosed();
-    panel.style.display = suggestingClosed ? 'none' : '';
+    let onShelfView = false; try{ onShelfView = recShow === 'shelf'; }catch(e){}
+    panel.style.display = (suggestingClosed || onShelfView) ? 'none' : '';
+    ['suggestBlurb','deadlinesBanner'].forEach(id => { const e = document.getElementById(id); if(e) e.style.display = onShelfView ? 'none' : ''; });
+    const sh = document.querySelector('#suggest .section-head'); if(sh) sh.style.display = onShelfView ? 'none' : '';
     const jump = document.getElementById('jumpSuggest');
     if(jump) jump.style.display = suggestingClosed ? 'none' : '';
-    note.style.display = suggestingClosed ? 'block' : 'none';
+    note.style.display = (suggestingClosed && !onShelfView) ? 'block' : 'none';
   }
 
 
@@ -3395,6 +3398,7 @@
     const plural = inShelf ? (total === 1 ? 'book' : 'books') : (total === 1 ? 'suggested book' : 'suggested books');
     updateSuggestNote();
     renderSuggestBlurb();
+    updateSuggestFormVisibility();
     el.textContent = !total ? '' : (filtered ? `Showing ${shown} of ${total} ${inShelf ? 'books on the bookshelf' : plural}` : (inShelf ? `${total} ${total === 1 ? 'book' : 'books'} on the bookshelf` : `${total} of ${recCap()} ${plural}`));
     const shelfN = recommendations.filter(r => r.shelved).length;
     const sb = document.getElementById('recShelfBtn');
