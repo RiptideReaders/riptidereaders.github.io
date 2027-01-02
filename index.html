@@ -1093,7 +1093,7 @@
     </div>
   </section>
 
-  <footer>Riptide Readers &middot; keep it, share it, read on.<br><span style="opacity:0.6; font-size:0.78rem;">Version: Jan 2, 2027, 7:15 AM CT</span></footer>
+  <footer>Riptide Readers &middot; keep it, share it, read on.<br><span style="opacity:0.6; font-size:0.78rem;">Version: Jan 2, 2027, 7:18 AM CT</span></footer>
 
 </div>
 </div>
@@ -1785,6 +1785,14 @@
     let onShelfView = false; try{ onShelfView = recShow === 'shelf'; }catch(e){}
     panel.style.display = (suggestingClosed || onShelfView) ? 'none' : '';
     ['suggestBlurb','deadlinesBanner'].forEach(id => { const e = document.getElementById(id); if(e) e.style.display = onShelfView ? 'none' : ''; });
+    if(activeTab === 'suggest'){ const h1 = document.getElementById('pageTitleH1'); if(h1) h1.textContent = onShelfView ? 'Bookshelf' : TAB_LABELS.suggest; }
+    const showLbl = document.getElementById('recShow') && document.getElementById('recShow').closest('label');
+    const whoLbl = document.getElementById('recWho') && document.getElementById('recWho').closest('label');
+    const sortLbl = document.getElementById('recSort') && document.getElementById('recSort').closest('label');
+    if(showLbl) showLbl.style.display = onShelfView ? 'none' : '';
+    if(whoLbl) whoLbl.style.display = onShelfView ? 'none' : '';
+    if(sortLbl) sortLbl.style.gridColumn = onShelfView ? '1 / -1' : '';
+    const rs = document.getElementById('recSearch'); if(rs) rs.placeholder = onShelfView ? 'Search the bookshelf by title or author' : 'Search suggested books by title or author';
     const sh = document.querySelector('#suggest .section-head'); if(sh) sh.style.display = onShelfView ? 'none' : '';
     const jump = document.getElementById('jumpSuggest');
     if(jump) jump.style.display = suggestingClosed ? 'none' : '';
@@ -2486,7 +2494,8 @@
     if(id === 'schedule'){
       pageTitleSection.style.display = 'none';
     }else{
-      document.getElementById('pageTitleH1').textContent = TAB_LABELS[id] || '';
+      let onShelfTitle = false; try{ onShelfTitle = (id === 'suggest' && recShow === 'shelf'); }catch(e){}
+      document.getElementById('pageTitleH1').textContent = onShelfTitle ? 'Bookshelf' : (TAB_LABELS[id] || '');
       pageTitleSection.style.display = '';
     }
     if(switched) window.scrollTo(0, 0);
@@ -4328,6 +4337,7 @@
     document.getElementById('bhFilter').addEventListener('change', renderBookHistory);
     document.getElementById('recShelfBtn').addEventListener('click', () => {
       recShow = recShow === 'shelf' ? 'all' : 'shelf';
+      recWho = ''; { const w = document.getElementById('recWho'); if(w) w.value = ''; }
       document.getElementById('recShow').value = recShow;
       renderRecommendations();
       window.scrollTo({ top: 0, behavior: 'smooth' });
