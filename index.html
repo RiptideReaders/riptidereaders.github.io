@@ -1093,7 +1093,7 @@
     </div>
   </section>
 
-  <footer>Riptide Readers &middot; keep it, share it, read on.<br><span style="opacity:0.6; font-size:0.78rem;">Version: Jan 2, 2027, 7:18 AM CT</span></footer>
+  <footer>Riptide Readers &middot; keep it, share it, read on.<br><span style="opacity:0.6; font-size:0.78rem;">Version: Jan 2, 2027, 7:20 AM CT</span></footer>
 
 </div>
 </div>
@@ -1790,7 +1790,6 @@
     const whoLbl = document.getElementById('recWho') && document.getElementById('recWho').closest('label');
     const sortLbl = document.getElementById('recSort') && document.getElementById('recSort').closest('label');
     if(showLbl) showLbl.style.display = onShelfView ? 'none' : '';
-    if(whoLbl) whoLbl.style.display = onShelfView ? 'none' : '';
     if(sortLbl) sortLbl.style.gridColumn = onShelfView ? '1 / -1' : '';
     const rs = document.getElementById('recSearch'); if(rs) rs.placeholder = onShelfView ? 'Search the bookshelf by title or author' : 'Search suggested books by title or author';
     const sh = document.querySelector('#suggest .section-head'); if(sh) sh.style.display = onShelfView ? 'none' : '';
@@ -4337,7 +4336,6 @@
     document.getElementById('bhFilter').addEventListener('change', renderBookHistory);
     document.getElementById('recShelfBtn').addEventListener('click', () => {
       recShow = recShow === 'shelf' ? 'all' : 'shelf';
-      recWho = ''; { const w = document.getElementById('recWho'); if(w) w.value = ''; }
       document.getElementById('recShow').value = recShow;
       renderRecommendations();
       window.scrollTo({ top: 0, behavior: 'smooth' });
