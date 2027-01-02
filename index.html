@@ -1093,7 +1093,7 @@
     </div>
   </section>
 
-  <footer>Riptide Readers &middot; keep it, share it, read on.<br><span style="opacity:0.6; font-size:0.78rem;">Version: Jan 2, 2027, 7:19 AM CT</span></footer>
+  <footer>Riptide Readers &middot; keep it, share it, read on.<br><span style="opacity:0.6; font-size:0.78rem;">Version: Jan 2, 2027, 7:45 AM CT</span></footer>
 
 </div>
 </div>
@@ -3428,7 +3428,10 @@
     recommendations.filter(r => !!r.shelved === (recShow === 'shelf')).forEach(r => { const k = recWhoKey(r); const e = seen.get(k) || { name: r.submittedBy || 'Someone', n: 0 }; e.n++; seen.set(k, e); });
     const opts = [...seen.entries()].sort((a, b) => a[1].name.localeCompare(b[1].name));
     if(recWho && !seen.has(recWho)) recWho = '';
-    el.innerHTML = '<option value="">Everyone</option>' + opts.map(([k, e]) => `<option value="${escapeHtml(k)}" ${k === recWho ? 'selected' : ''}>${escapeHtml(e.name)} (${e.n})</option>`).join('');
+    const myUid = auth.currentUser ? auth.currentUser.uid : null;
+    const mineEntry = myUid ? seen.get(myUid) : null;
+    const mineOpt = mineEntry ? `<option value="${escapeHtml(myUid)}" ${myUid === recWho ? 'selected' : ''}>My suggestions (${mineEntry.n})</option>` : '';
+    el.innerHTML = '<option value="">Everyone</option>' + mineOpt + opts.filter(([k]) => k !== myUid).map(([k, e]) => `<option value="${escapeHtml(k)}" ${k === recWho ? 'selected' : ''}>${escapeHtml(e.name)} (${e.n})</option>`).join('');
   }
   function renderRecommendations(){
     refreshRecWho();
@@ -3487,7 +3490,7 @@
           <div class="byline">${escapeHtml(rec.author)}</div>
           ${rec.description ? `<p class="desc">${escapeHtml(snippet)}${moreLink}</p>` : ''}
           ${rec.note ? (() => { const sn = shortNote(rec.note); return `<p class="note">${escapeHtml(sn.text)}${sn.truncated ? ` <button class="link-btn book-open" data-kind="rec" data-id="${rec.id}" style="font-size:0.85rem;">Read more</button>` : ''}</p>`; })() : ''}
-          <div class="meta">Suggested by ${escapeHtml(rec.submittedBy || 'someone')}${rec.shelved ? `<button class="link-btn unshelve-rec" data-id="${rec.id}">Move back to suggestions</button>` : ''}${isAdmin ? `${rec.shelved ? '' : `<button class="link-btn schedule-rec" data-id="${rec.id}">Schedule this</button>`}<button class="link-btn edit-rec" data-id="${rec.id}">Edit</button>${rec.shelved ? '' : `<button class="link-btn shelve-rec" data-id="${rec.id}">Move to bookshelf</button>`}` : ''}${canRemove ? `<button class="link-btn remove-rec" data-id="${rec.id}">Remove</button>` : ''}</div>
+          <div class="meta">Suggested by ${escapeHtml(rec.submittedBy || 'someone')}${uid && rec.submittedByUid === uid ? ' <strong style="color:var(--accent);">(you)</strong>' : ''}${rec.shelved ? `<button class="link-btn unshelve-rec" data-id="${rec.id}">Move back to suggestions</button>` : ''}${isAdmin ? `${rec.shelved ? '' : `<button class="link-btn schedule-rec" data-id="${rec.id}">Schedule this</button>`}<button class="link-btn edit-rec" data-id="${rec.id}">Edit</button>${rec.shelved ? '' : `<button class="link-btn shelve-rec" data-id="${rec.id}">Move to bookshelf</button>`}` : ''}${canRemove ? `<button class="link-btn remove-rec" data-id="${rec.id}">Remove</button>` : ''}</div>
           ${rec.shelved && shelfExpiry(rec) ? `<div class="meta">Leaves the bookshelf automatically on ${shelfExpiry(rec).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })} unless it's moved back.</div>` : ''}
           ${rec.bringBack && !rec.shelved ? `<p class="note">Brought back by ${escapeHtml(rec.bringBack.by || 'a member')}${rec.bringBack.reason ? ': ' + escapeHtml(rec.bringBack.reason) : ''}</p>` : ''}
           ${voterNames.length ? `<div class="meta">Voted by ${escapeHtml(voterNames.join(', '))}</div>` : ''}
